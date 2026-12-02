@@ -1,12 +1,12 @@
 import { ENGLISH_OUTPUT_RULE } from '@/lib/ai-language';
 import { NextRequest } from 'next/server';
-import { getOpenAI, MODEL, thinkingParams } from '@/lib/openai';
+import { getOpenAI, getModel, thinkingParams , apiKeyErrorResponse } from '@/lib/openai';
 
 export async function POST(request: NextRequest) {
   try {
     const { paperTitle, sections, messages, turnCount, openQuestions } = await request.json();
 
-    const openai = getOpenAI();
+    const openai = await getOpenAI();
 
     const sectionSummaries = sections
       .map((s: { title: string; type: string }) => `- ${s.title} (${s.type})`)
@@ -55,11 +55,11 @@ ${openList ? `\n读者在阅读中把以下问题标记为"稍后再想"：\n${o
     ];
 
     const response = await openai.chat.completions.create({
-      model: MODEL,
+      model: await getModel(),
       messages: apiMessages,
       temperature: 0.7,
       stream: true as const,
-      ...thinkingParams(),
+      ...(await thinkingParams()),
     });
 
     const encoder = new TextEncoder();
@@ -86,6 +86,8 @@ ${openList ? `\n读者在阅读中把以下问题标记为"稍后再想"：\n${o
       },
     });
   } catch (error) {
+    const keyError = apiKeyErrorResponse(error);
+    if (keyError) return keyError;
     console.error('Reflection failed:', error);
     return new Response(JSON.stringify({ error: 'Failed to start reflection' }), {
       status: 500,

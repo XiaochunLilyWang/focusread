@@ -1,6 +1,6 @@
 import { ENGLISH_OUTPUT_RULE } from '@/lib/ai-language';
 import { NextRequest, NextResponse } from 'next/server';
-import { getOpenAI, MODEL, thinkingParams, stripThinking } from '@/lib/openai';
+import { getOpenAI, getModel, thinkingParams, stripThinking , apiKeyErrorResponse } from '@/lib/openai';
 
 /**
  * Combined API: check if page content is worth quizzing + generate questions.
@@ -10,7 +10,7 @@ export async function POST(request: NextRequest) {
   try {
     const { sectionTitle, sectionContent, sectionType } = await request.json();
 
-    const openai = getOpenAI();
+    const openai = await getOpenAI();
 
     const systemPrompt = ENGLISH_OUTPUT_RULE + `你是一个为 ADHD 读者设计的学术阅读伙伴。你需要完成两个任务：
 
@@ -86,7 +86,7 @@ export async function POST(request: NextRequest) {
     const maxContent = sectionContent.slice(0, 6000);
 
     const response = await openai.chat.completions.create({
-      model: MODEL,
+      model: await getModel(),
       messages: [
         { role: 'system', content: systemPrompt },
         {
@@ -96,7 +96,7 @@ export async function POST(request: NextRequest) {
       ],
       temperature: 0.5,
       response_format: { type: 'json_object' },
-      ...thinkingParams(),
+      ...(await thinkingParams()),
     });
 
     const result = JSON.parse(stripThinking(response.choices[0].message) || '{}');
@@ -107,6 +107,8 @@ export async function POST(request: NextRequest) {
       skipReason: result.skipReason || '',
     });
   } catch (error) {
+    const keyError = apiKeyErrorResponse(error);
+    if (keyError) return keyError;
     console.error('Check-and-questions failed:', error);
     return NextResponse.json(
       { error: 'Failed to process content' },

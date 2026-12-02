@@ -1,6 +1,6 @@
 import { ENGLISH_OUTPUT_RULE } from '@/lib/ai-language';
 import { NextRequest, NextResponse } from 'next/server';
-import { getOpenAI, MODEL, thinkingParams, stripThinking } from '@/lib/openai';
+import { getOpenAI, getModel, thinkingParams, stripThinking , apiKeyErrorResponse } from '@/lib/openai';
 
 type ModelResult = Record<string, unknown>;
 
@@ -80,7 +80,7 @@ export async function POST(request: NextRequest) {
   try {
     const { sectionTitle, sectionContent, question, answer, previousAnswer } = await request.json();
 
-    const openai = getOpenAI();
+    const openai = await getOpenAI();
 
     const systemPrompt = ENGLISH_OUTPUT_RULE + `你是一位耐心温暖的阅读伙伴，正在和一位刚读完论文某个章节的读者对话，帮他检查理解。
 
@@ -142,11 +142,11 @@ export async function POST(request: NextRequest) {
     ];
 
     const response = await openai.chat.completions.create({
-      model: MODEL,
+      model: await getModel(),
       messages,
       temperature: 0.5,
       response_format: { type: 'json_object' },
-      ...thinkingParams(),
+      ...(await thinkingParams()),
     });
 
     let result: { move_on: boolean; response: string };
@@ -167,7 +167,7 @@ export async function POST(request: NextRequest) {
       });
 
       const retry = await openai.chat.completions.create({
-        model: MODEL,
+        model: await getModel(),
         messages: [
           ...messages,
           {
@@ -177,7 +177,7 @@ export async function POST(request: NextRequest) {
         ],
         temperature: 0.2,
         response_format: { type: 'json_object' },
-        ...thinkingParams(),
+        ...(await thinkingParams()),
       });
 
       result = normalizeEvaluation(
@@ -187,6 +187,8 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json(result);
   } catch (error) {
+    const keyError = apiKeyErrorResponse(error);
+    if (keyError) return keyError;
     console.error('Evaluation failed:', error);
     return NextResponse.json({ error: 'Failed to evaluate answer' }, { status: 500 });
   }

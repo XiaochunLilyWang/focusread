@@ -1,7 +1,7 @@
 import { ENGLISH_OUTPUT_RULE } from '@/lib/ai-language';
 import { NextRequest, NextResponse } from 'next/server';
 import PDFParser from 'pdf2json';
-import { getOpenAI, MODEL, thinkingParams, stripThinking } from '@/lib/openai';
+import { getOpenAI, getModel, thinkingParams, stripThinking , apiKeyErrorResponse } from '@/lib/openai';
 
 type SectionType = 'abstract' | 'introduction' | 'literature_review' | 'method' | 'finding' | 'conclusion';
 
@@ -193,7 +193,7 @@ function extractTextFromPDF(buffer: Buffer): Promise<string> {
 
 async function refineSectionsWithLLM(rawText: string, ruleBasedSections: SectionDraft[]): Promise<SectionDraft[]> {
   try {
-    const openai = getOpenAI();
+    const openai = await getOpenAI();
 
     // Truncate raw text to avoid token limits (~8000 chars ≈ ~2500 tokens)
     const truncatedText = rawText.slice(0, 8000);
@@ -225,14 +225,14 @@ ${truncatedText}
 请输出章节结构（JSON）：`;
 
     const completion = await openai.chat.completions.create({
-      model: MODEL,
+      model: await getModel(),
       messages: [
         { role: 'system', content: systemPrompt },
         { role: 'user', content: userPrompt },
       ],
       response_format: { type: 'json_object' },
       temperature: 0.3,
-      ...thinkingParams(),
+      ...(await thinkingParams()),
     });
 
     const responseText = stripThinking(completion.choices[0].message);
@@ -347,6 +347,8 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json(result);
   } catch (error) {
+    const keyError = apiKeyErrorResponse(error);
+    if (keyError) return keyError;
     console.error('PDF upload error:', error);
     const errorMessage = error instanceof Error ? error.message : 'Unknown error';
     return NextResponse.json({

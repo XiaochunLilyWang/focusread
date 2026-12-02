@@ -1,6 +1,6 @@
 import { ENGLISH_OUTPUT_RULE } from '@/lib/ai-language';
 import { NextRequest, NextResponse } from 'next/server';
-import { getOpenAI, MODEL, thinkingParams, stripThinking } from '@/lib/openai';
+import { getOpenAI, getModel, thinkingParams, stripThinking , apiKeyErrorResponse } from '@/lib/openai';
 
 /**
  * Reader-requested hint for the current question.
@@ -30,7 +30,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Missing question or section content' }, { status: 400 });
     }
 
-    const openai = getOpenAI();
+    const openai = await getOpenAI();
 
     const systemPrompt = ENGLISH_OUTPUT_RULE + `你是一位阅读伙伴。读者在回答一个关于论文章节的问题时，主动请求了提示。
 
@@ -51,19 +51,21 @@ export async function POST(request: NextRequest) {
     }`;
 
     const response = await openai.chat.completions.create({
-      model: MODEL,
+      model: await getModel(),
       messages: [
         { role: 'system', content: systemPrompt },
         { role: 'user', content: userContent },
       ],
       temperature: 0.4,
       response_format: { type: 'json_object' },
-      ...thinkingParams(),
+      ...(await thinkingParams()),
     });
 
     const hint = parseHint(stripThinking(response.choices[0].message));
     return NextResponse.json({ hint });
   } catch (error) {
+    const keyError = apiKeyErrorResponse(error);
+    if (keyError) return keyError;
     console.error('Hint failed:', error);
     return NextResponse.json({ error: 'Failed to generate a hint' }, { status: 500 });
   }

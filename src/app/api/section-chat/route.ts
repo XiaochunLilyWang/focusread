@@ -1,12 +1,12 @@
 import { ENGLISH_OUTPUT_RULE } from '@/lib/ai-language';
 import { NextRequest, NextResponse } from 'next/server';
-import { getOpenAI, MODEL, thinkingParams, stripThinking } from '@/lib/openai';
+import { getOpenAI, getModel, thinkingParams, stripThinking , apiKeyErrorResponse } from '@/lib/openai';
 
 export async function POST(request: NextRequest) {
   try {
     const { sectionTitle, sectionContent, messages } = await request.json();
 
-    const openai = getOpenAI();
+    const openai = await getOpenAI();
 
     const systemPrompt = ENGLISH_OUTPUT_RULE + `你是读者的学术阅读伙伴。读者刚刚成功完成了对"《${sectionTitle}》"这一章节的理解检查，现在可以自由提问。
 
@@ -46,16 +46,18 @@ export async function POST(request: NextRequest) {
     ];
 
     const response = await openai.chat.completions.create({
-      model: MODEL,
+      model: await getModel(),
       messages: apiMessages,
       temperature: 0.7,
-      ...thinkingParams(),
+      ...(await thinkingParams()),
     });
 
     const content = stripThinking(response.choices[0].message);
 
     return NextResponse.json({ content });
   } catch (error) {
+    const keyError = apiKeyErrorResponse(error);
+    if (keyError) return keyError;
     console.error('Section chat failed:', error);
     return NextResponse.json({ error: 'Failed' }, { status: 500 });
   }

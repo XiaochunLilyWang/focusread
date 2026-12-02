@@ -10,7 +10,11 @@ npm install
 
 ### Add your own API key
 
-This repository does **not** include an API key. Each user needs their own key from OpenAI or any OpenAI-compatible provider (for example DeepSeek).
+This repository does **not** include an API key. Each user needs their own key from OpenAI or any OpenAI-compatible provider (for example DeepSeek). There are two ways to provide it:
+
+**In the app (web version):** click **Add API key** in the bottom-left corner and paste your key (plus base URL and model if you are not using OpenAI). The key is saved only in your browser's localStorage and sent with each AI request; the server uses it for that request and does not store it. The dialog opens automatically when no key is available.
+
+**On your own machine (`.env.local`):** if you run FocusRead locally, you can set a server-side key instead, and visitors won't be asked for one.
 
 1. Copy the template:
 
@@ -57,3 +61,7 @@ Open [http://localhost:3000](http://localhost:3000).
 - Tailwind CSS 4
 - OpenAI API (gpt-4o-mini default)
 - TypeScript
+
+## Deploy
+
+The app deploys to [Vercel](https://vercel.com) as-is: import the GitHub repository and click **Deploy**. No environment variables are needed, because each visitor enters their own API key in the app. Do **not** set `OPENAI_API_KEY` on a public deployment unless you want every visitor to use your key.

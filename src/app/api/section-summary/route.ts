@@ -1,12 +1,12 @@
 import { ENGLISH_OUTPUT_RULE } from '@/lib/ai-language';
 import { NextRequest, NextResponse } from 'next/server';
-import { getOpenAI, MODEL, thinkingParams, stripThinking } from '@/lib/openai';
+import { getOpenAI, getModel, thinkingParams, stripThinking , apiKeyErrorResponse } from '@/lib/openai';
 
 export async function POST(request: NextRequest) {
   try {
     const { sectionTitle, sectionContent } = await request.json();
 
-    const openai = getOpenAI();
+    const openai = await getOpenAI();
 
     const systemPrompt = ENGLISH_OUTPUT_RULE + `你是读者的学术阅读伙伴。读者刚读完论文中的一页，请帮助他判断这页在全文中的作用，并压缩最值得记住的信息。
 
@@ -47,7 +47,7 @@ export async function POST(request: NextRequest) {
 - 最终回答中禁止出现“一句话概括”“提炼重点”“第一、第二、第三”等组织标签。`;
 
     const response = await openai.chat.completions.create({
-      model: MODEL,
+      model: await getModel(),
       messages: [
         { role: 'system', content: systemPrompt },
         {
@@ -56,13 +56,15 @@ export async function POST(request: NextRequest) {
         },
       ],
       temperature: 0.5,
-      ...thinkingParams(),
+      ...(await thinkingParams()),
     });
 
     const content = stripThinking(response.choices[0].message);
 
     return NextResponse.json({ content });
   } catch (error) {
+    const keyError = apiKeyErrorResponse(error);
+    if (keyError) return keyError;
     console.error('Section summary failed:', error);
     return NextResponse.json({ error: 'Failed' }, { status: 500 });
   }

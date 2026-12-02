@@ -1,5 +1,6 @@
 'use client';
 
+import { apiFetch } from '@/lib/api-settings';
 import { useState, useEffect, useRef, useCallback, useMemo, Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Paper, Question, ChatMessage, ReadingPhase } from '@/lib/types';
@@ -201,7 +202,7 @@ function ReadPageInner() {
       ...lead,
       { role: 'assistant', content: 'Putting together the key ideas…' },
     ]);
-    fetch('/api/section-summary', {
+    apiFetch('/api/section-summary', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ sectionTitle: sectionData!.title, sectionContent: sectionData!.content }),
@@ -258,7 +259,7 @@ function ReadPageInner() {
     if (!q) return;
     setAiBusy(true);
     try {
-      const res = await fetch('/api/hint', {
+      const res = await apiFetch('/api/hint', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ sectionTitle: section.title, sectionContent: section.content, question: q.question, previousAnswer: lastAnswer || undefined }),
@@ -331,7 +332,7 @@ function ReadPageInner() {
         }
       }
 
-      const res = await fetch('/api/check-and-questions', {
+      const res = await apiFetch('/api/check-and-questions', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -402,7 +403,7 @@ function ReadPageInner() {
 
     const prevAns = consecutiveWrongs > 0 ? lastAnswer : undefined;
     try {
-      const res = await fetch('/api/evaluate', {
+      const res = await apiFetch('/api/evaluate', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ sectionTitle: section.title, sectionContent: section.content, question: questionText, answer, previousAnswer: prevAns }),
@@ -455,7 +456,7 @@ function ReadPageInner() {
     setAiBusy(true);
 
     try {
-      const res = await fetch('/api/section-chat', {
+      const res = await apiFetch('/api/section-chat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ sectionTitle: section.title, sectionContent: section.content, messages: newFreeQA }),
@@ -496,7 +497,7 @@ function ReadPageInner() {
     async (messages: ChatMessage[], turn: number) => {
       setAiBusy(true);
       try {
-        const res = await fetch('/api/reflect', {
+        const res = await apiFetch('/api/reflect', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({

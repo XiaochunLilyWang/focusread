@@ -1,13 +1,13 @@
 import { ENGLISH_OUTPUT_RULE } from '@/lib/ai-language';
 import { NextRequest, NextResponse } from 'next/server';
-import { getOpenAI, MODEL, thinkingParams, stripThinking } from '@/lib/openai';
+import { getOpenAI, getModel, thinkingParams, stripThinking , apiKeyErrorResponse } from '@/lib/openai';
 import { Question } from '@/lib/types';
 
 export async function POST(request: NextRequest) {
   try {
     const { sectionTitle, sectionContent, sectionType } = await request.json();
 
-    const openai = getOpenAI();
+    const openai = await getOpenAI();
 
     const systemPrompt = ENGLISH_OUTPUT_RULE + `你是一个为 ADHD 读者设计的学术阅读伙伴。读者刚读完论文的一个章节，你要通过对话检查他对原文内容的理解。
 
@@ -62,7 +62,7 @@ export async function POST(request: NextRequest) {
 }`;
 
     const response = await openai.chat.completions.create({
-      model: MODEL,
+      model: await getModel(),
       messages: [
         { role: 'system', content: systemPrompt },
         {
@@ -72,7 +72,7 @@ export async function POST(request: NextRequest) {
       ],
       temperature: 0.7,
       response_format: { type: 'json_object' },
-      ...thinkingParams(),
+      ...(await thinkingParams()),
     });
 
     const result = JSON.parse(stripThinking(response.choices[0].message) || '{}');
@@ -80,6 +80,8 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({ questions });
   } catch (error) {
+    const keyError = apiKeyErrorResponse(error);
+    if (keyError) return keyError;
     console.error('Question generation failed:', error);
     return NextResponse.json(
       { error: 'Failed to generate questions' },
